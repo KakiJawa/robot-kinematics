@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from diffdrive.kinematics import forward, integrate_pose, inverse, saturate
+from diffdrive.kinematics import forward, integrate_pose, inverse, odometry_from_ticks, saturate
 
 L = 0.30  # jarak antar-roda (m)
 
@@ -36,3 +36,36 @@ def test_saturasi_menjaga_rasio():
     vl, vr = saturate(0.5, 1.0, 0.8)
     assert vr == pytest.approx(0.8)
     assert vl / vr == pytest.approx(0.5)
+
+
+def test_odometri_lurus_satu_putaran():
+    ds, dtheta = odometry_from_ticks(1000, 1000, 1000, 0.05, L)
+    assert ds == pytest.approx(2.0 * math.pi * 0.05)
+    assert dtheta == pytest.approx(0.0)
+
+
+def test_odometri_putar_di_tempat():
+    ds, dtheta = odometry_from_ticks(-500, 500, 1000, 0.05, L)
+    assert ds == pytest.approx(0.0)
+    assert dtheta == pytest.approx((2.0 * math.pi * 0.05) / L)
+
+
+def test_odometri_belok_kiri():
+    ticks_per_rev = 1000
+    r = 0.05
+    d_l = 200 * 2.0 * math.pi * r / ticks_per_rev
+    d_r = 400 * 2.0 * math.pi * r / ticks_per_rev
+    ds, dtheta = odometry_from_ticks(200, 400, ticks_per_rev, r, L)
+    assert ds == pytest.approx((d_r + d_l) / 2.0)
+    assert dtheta == pytest.approx((d_r - d_l) / L)
+    assert dtheta > 0.0
+
+
+def test_odometri_validasi_parameter():
+    with pytest.raises(ValueError):
+        odometry_from_ticks(100, 100, 0, 0.05, L)
+    with pytest.raises(ValueError):
+        odometry_from_ticks(100, 100, 1000, -0.05, L)
+    with pytest.raises(ValueError):
+        odometry_from_ticks(100, 100, 1000, 0.05, 0.0)
+
